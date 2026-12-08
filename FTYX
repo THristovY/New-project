@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wellness Dashboard</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #38bdf8;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --success: #4ade80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 2.2rem; margin-bottom: 0.3rem; }
+  .subtitle { color: var(--muted); margin-bottom: 2rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+  }
+  .card h2 { font-size: 1.2rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .mood-options { display: flex; gap: 10px; flex-wrap: wrap; }
+  .mood-btn {
+    font-size: 2rem;
+    background: none;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 8px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .mood-btn:hover, .mood-btn.active { border-color: var(--accent); transform: scale(1.1); }
+  .water { display: flex; align-items: center; gap: 12px; font-size: 1.4rem; }
+  button {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { opacity: 0.9; }
+  .habits label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    cursor: pointer;
+  }
+  .habits input { width: 18px; height: 18px; accent-color: var(--success); }
+  textarea {
+    width: 100%;
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    min-height: 100px;
+    resize: vertical;
+    font-family: inherit;
+  }
+  .timer { text-align: center; }
+  .timer-display { font-size: 3rem; font-weight: 700; margin: 10px 0; }
+  .progress { margin-top: 10px; font-size: 0.95rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Good <span id="greeting">morning</span></h1>
+  <p class="subtitle" id="date"></p>
+
+  <div class="grid">
+    <!-- Mood -->
+    <div class="card">
+      <h2>😊 Mood</h2>
+      <div class="mood-options" id="moodOptions">
+        <button class="mood-btn" data-mood="5">😄</button>
+        <button class="mood-btn" data-mood="4">🙂</button>
+        <button class="mood-btn" data-mood="3">😐</button>
+        <button class="mood-btn" data-mood="2">😔</button>
+        <button class="mood-btn" data-mood="1">😢</button>
+      </div>
+      <p class="progress" id="moodStatus">How are you feeling today?</p>
+    </div>
+
+    <!-- Water -->
+    <div class="card">
+      <h2>💧 Water</h2>
+      <div class="water">
+        <button onclick="changeWater(-1)">−</button>
+        <span id="waterCount">0</span> / 8 glasses
+        <button onclick="changeWater(1)">+</button>
+      </div>
+      <p class="progress" id="waterStatus"></p>
+    </div>
+
+    <!-- Habits -->
+    <div class="card">
+      <h2>✅ Habits</h2>
+      <div class="habits" id="habitsList">
+        <label><input type="checkbox" data-habit="move"> Move / Exercise</label>
+        <label><input type="checkbox" data-habit="sleep"> 7+ hours sleep</label>
+        <label><input type="checkbox" data-habit="meditate"> Meditate</label>
+        <label><input type="checkbox" data-habit="eat"> Healthy meals</label>
+        <label><input type="checkbox" data-habit="outside"> Time outside</label>
+      </div>
+    </div>
+
+    <!-- Meditation Timer -->
+    <div class="card">
+      <h2>🧘 Meditation</h2>
+      <div class="timer">
+        <div class="timer-display" id="timerDisplay">05:00</div>
+        <div style="display:flex; gap:8px; justify-content:center;">
+          <button onclick="setTimer(5)">5 min</button>
+          <button onclick="setTimer(10)">10 min</button>
+          <button onclick="setTimer(15)">15 min</button>
+        </div>
+        <div style="margin-top:12px;">
+          <button id="startBtn" onclick="toggleTimer()">Start</button>
+          <button onclick="resetTimer()" style="background:#64748b;">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Journal -->
+    <div class="card" style="grid-column: 1 / -1;">
+      <h2>📝 Journal / Gratitude</h2>
+      <textarea id="journal" placeholder="What are you grateful for today? How was your day?"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+const today = new Date().toISOString().split('T')[0];
+const dataKey = `wellness-${today}`;
+
+function loadData() {
+  const saved = JSON.parse(localStorage.getItem(dataKey) || '{}');
+  
+  // Mood
+  if (saved.mood) {
+    document.querySelector(`[data-mood="${saved.mood}"]`)?.classList.add('active');
+    document.getElementById('moodStatus').textContent = 'Mood logged ✓';
+  }
+
+  // Water
+  document.getElementById('waterCount').textContent = saved.water || 0;
+  updateWaterStatus();
+
+  // Habits
+  document.querySelectorAll('[data-habit]').forEach(cb => {
+    cb.checked = saved.habits?.[cb.dataset.habit] || false;
+  });
+
+  // Journal
+  document.getElementById('journal').value = saved.journal || '';
+}
+
+function saveData() {
+  const data = {
+    mood: document.querySelector('.mood-btn.active')?.dataset.mood || null,
+    water: parseInt(document.getElementById('waterCount').textContent),
+    habits: {},
+    journal: document.getElementById('journal').value
+  };
+  document.querySelectorAll('[data-habit]').forEach(cb => {
+    data.habits[cb.dataset.habit] = cb.checked;
+  });
+  localStorage.setItem(dataKey, JSON.stringify(data));
+}
+
+// Mood
+document.getElementById('moodOptions').addEventListener('click', e => {
+  if (!e.target.classList.contains('mood-btn')) return;
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  document.getElementById('moodStatus').textContent = 'Mood logged ✓';
+  saveData();
+});
+
+// Water
+function changeWater(delta) {
+  let count = parseInt(document.getElementById('waterCount').textContent);
+  count = Math.max(0, Math.min(20, count + delta));
+  document.getElementById('waterCount').textContent = count;
+  updateWaterStatus();
+  saveData();
+}
+function updateWaterStatus() {
+  const count = parseInt(document.getElementById('waterCount').textContent);
+  document.getElementById('waterStatus').textContent = 
+    count >= 8 ? 'Great job! Hydration goal reached 🎉' : `${8 - count} more to go`;
+}
+
+// Habits
+document.getElementById('habitsList').addEventListener('change', saveData);
+
+// Journal
+document.getElementById('journal').addEventListener('input', saveData);
+
+// Timer
+let timerInterval;
+let timeLeft = 5 * 60;
+let isRunning = false;
+
+function updateTimerDisplay() {
+  const mins = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+  const secs = (timeLeft % 60).toString().padStart(2, '0');
+  document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+}
+function setTimer(mins) {
+  if (isRunning) return;
+  timeLeft = mins * 60;
+  updateTimerDisplay();
+}
+function toggleTimer() {
+  if (isRunning) {
+    clearInterval(timerInterval);
+    isRunning = false;
+    document.getElementById('startBtn').textContent = 'Resume';
+  } else {
+    isRunning = true;
+    document.getElementById('startBtn').textContent = 'Pause';
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateTimerDisplay();
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        isRunning = false;
+        document.getElementById('startBtn').textContent = 'Start';
+        alert('Meditation complete! Great work 🌿');
+        // Auto-check meditate habit
+        document.querySelector('[data-habit="meditate"]').checked = true;
+        saveData();
+      }
+    }, 1000);
+  }
+}
+function resetTimer() {
+  clearInterval(timerInterval);
+  isRunning = false;
+  timeLeft = 5 * 60;
+  updateTimerDisplay();
+  document.getElementById('startBtn').textContent = 'Start';
+}
+
+// Greeting & date
+function setGreeting() {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  document.getElementById('greeting').textContent = greeting;
+  document.getElementById('date').textContent = new Date().toLocaleDateString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+// Init
+setGreeting();
+loadData();
+</script>
+</body>
+</html>
+Want upgrades?
